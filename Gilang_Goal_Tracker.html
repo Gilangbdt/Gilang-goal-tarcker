@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gilang Goal Tracker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f5f7fb;color:#172033}
+.container{max-width:720px;margin:auto;padding:22px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+h1{margin:0;font-size:25px}.date{font-size:13px;color:#667085}
+.card{background:white;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 4px 18px #0000000d}
+.progress-wrap{display:flex;align-items:center;gap:18px}.circle{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#2563eb var(--p),#e9edf5 0);position:relative}.circle:after{content:"";position:absolute;width:70px;height:70px;background:white;border-radius:50%}.circle b{z-index:1;font-size:20px}
+.bar{height:10px;background:#e9edf5;border-radius:10px;overflow:hidden;margin-top:12px}.bar span{display:block;height:100%;background:#2563eb;border-radius:10px;width:0}
+.goal{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #eef1f5}.goal:last-child{border:0}
+.goal input{width:21px;height:21px}.goal-text{flex:1}.goal-text b{display:block}.goal-text small{color:#667085}
+button{border:0;border-radius:10px;padding:10px 14px;background:#172033;color:white;cursor:pointer}
+input[type=text],input[type=number]{width:100%;padding:11px;border:1px solid #dce1e9;border-radius:10px;margin:6px 0 10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{text-align:center;background:#f7f9fc;border-radius:12px;padding:12px}.stat b{font-size:20px;display:block}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:500px){.container{padding:15px}.stats{grid-template-columns:1fr 1fr}.progress-wrap{gap:12px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<div><h1>🎯 Gilang Goal Tracker</h1><div class="date" id="date"></div></div>
+<button onclick="resetDay()">Reset</button>
+</header>
+
+<div class="card">
+<div class="progress-wrap">
+<div class="circle" id="circle" style="--p:0deg"><b id="pct">0%</b></div>
+<div style="flex:1"><h3 style="margin:0">Progress Hari Ini</h3><p id="summary" style="margin:7px 0 0;color:#667085">0 dari 7 goal selesai</p><div class="bar"><span id="bar"></span></div></div>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">📋 Goal Hari Ini</h3>
+<div id="goals"></div>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">➕ Tambah Goal</h3>
+<input id="newGoal" type="text" placeholder="Contoh: Belajar Excel 30 menit">
+<button onclick="addGoal()">Tambah Goal</button>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">📊 Statistik</h3>
+<div class="stats">
+<div class="stat"><b id="done">0</b><small>Selesai</small></div>
+<div class="stat"><b id="total">7</b><small>Total</small></div>
+<div class="stat"><b id="streak">0</b><small>Streak</small></div>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">📝 Catatan Hari Ini</h3>
+<input id="note" type="text" placeholder="Apa yang kamu capai hari ini?">
+<button onclick="saveNote()">Simpan Catatan</button>
+<p id="savedNote" style="color:#667085"></p>
+</div>
+</div>
+
+<script>
+const defaultGoals=[
+["🎓","Kuliah / tugas","Selesaikan target kuliah hari ini"],
+["💼","Karier","Belajar 1 skill yang berguna untuk kerja"],
+["💰","Keuangan","Catat pemasukan & pengeluaran"],
+["📈","Trading","Review market / setup tanpa memaksakan entry"],
+["🏃","Olahraga","Minimal 30 menit"],
+["📚","Pengembangan diri","Belajar / baca minimal 30 menit"],
+["😴","Istirahat","Jaga waktu tidur dan recovery"]
+];
+let data=JSON.parse(localStorage.getItem("gilangGoals")||"null")||defaultGoals.map(x=>({icon:x[0],name:x[1],desc:x[2],done:false}));
+let note=localStorage.getItem("gilangNote")||"";
+let streak=Number(localStorage.getItem("gilangStreak")||0);
+
+document.getElementById("date").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+document.getElementById("note").value=note; document.getElementById("savedNote").textContent=note?"Catatan tersimpan: "+note:"";
+
+function render(){
+ const box=document.getElementById("goals");box.innerHTML="";
+ data.forEach((g,i)=>{
+  const d=document.createElement("div");d.className="goal";
+  d.innerHTML=`<input type="checkbox" ${g.done?"checked":""} onchange="toggle(${i})"><div class="goal-text"><b>${g.icon} ${escapeHtml(g.name)}</b><small>${escapeHtml(g.desc)}</small></div>`;
+  box.appendChild(d);
+ });
+ const done=data.filter(g=>g.done).length,total=data.length,p=total?Math.round(done/total*100):0;
+ document.getElementById("pct").textContent=p+"%";document.getElementById("summary").textContent=`${done} dari ${total} goal selesai`;
+ document.getElementById("bar").style.width=p+"%";document.getElementById("circle").style.setProperty("--p",(p*3.6)+"deg");
+ document.getElementById("done").textContent=done;document.getElementById("total").textContent=total;document.getElementById("streak").textContent=streak;
+ localStorage.setItem("gilangGoals",JSON.stringify(data));
+}
+function toggle(i){data[i].done=!data[i].done;if(data.length&&data.every(g=>g.done)){streak++;localStorage.setItem("gilangStreak",streak)}render()}
+function addGoal(){const x=document.getElementById("newGoal"),v=x.value.trim();if(!v)return;data.push({icon:"🎯",name:v,desc:"Goal tambahan hari ini",done:false});x.value="";render()}
+function saveNote(){note=document.getElementById("note").value.trim();localStorage.setItem("gilangNote",note);document.getElementById("savedNote").textContent=note?"Catatan tersimpan: "+note:""}
+function resetDay(){if(confirm("Reset semua progress hari ini?")){data.forEach(g=>g.done=false);localStorage.setItem("gilangGoals",JSON.stringify(data));render()}}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
+render();
+</script>
+</body>
+</html>
